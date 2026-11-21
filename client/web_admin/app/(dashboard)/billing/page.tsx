@@ -570,7 +570,6 @@ export default function BillingPage() {
                       "Rate",
                       "Amount",
                       "Status",
-                      "Generated At",
                       "Actions",
                     ].map((h) => (
                       <th
@@ -615,13 +614,6 @@ export default function BillingPage() {
                         >
                           {b.status}
                         </Chip>
-                      </td>
-                      <td className="py-3 px-3 text-xs text-default-400 whitespace-nowrap">
-                        {new Date(b.created_at).toLocaleDateString("en-PH", {
-                          month: "short",
-                          day: "numeric",
-                          year: "numeric",
-                        })}
                       </td>
                       <td className="py-3 px-3">
                         <div className="flex gap-1 flex-wrap">
