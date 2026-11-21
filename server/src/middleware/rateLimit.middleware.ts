@@ -15,8 +15,18 @@ export const generalLimiter = rateLimit({
   handler: jsonHandler('Too many requests from this IP, please try again later'),
   // Skip authenticated requests (have their own auth-level protection),
   // SSE connections, and auth routes (which have their own authLimiter).
+  //
+  // ESP meters authenticate with X-API-Key, not Authorization, so they must be
+  // skipped explicitly. Each ESP polls /relay-command every 5 s and POSTs readings
+  // every 10 s (~1,080 req/h), and all meters reach us from the same IP (shared
+  // NAT and/or the bluewatt-api proxy). Counting them here let only 100 requests
+  // through per 15 min for ALL meters combined, so every device showed "Offline"
+  // for ~12 of every 15 minutes. Data routes keep the per-device deviceDataLimiter.
   skip: (req) =>
-    !!req.headers.authorization || req.path.includes('/sse/') || req.path.includes('/auth/'),
+    !!req.headers.authorization ||
+    !!req.headers['x-api-key'] ||
+    req.path.includes('/sse/') ||
+    req.path.includes('/auth/'),
 });
 
 export const authLimiter = rateLimit({
