@@ -617,12 +617,10 @@ export default function BillingPage() {
                         </Chip>
                       </td>
                       <td className="py-3 px-3 text-xs text-default-400 whitespace-nowrap">
-                        {new Date(b.created_at).toLocaleString("en-PH", {
+                        {new Date(b.created_at).toLocaleDateString("en-PH", {
                           month: "short",
                           day: "numeric",
                           year: "numeric",
-                          hour: "2-digit",
-                          minute: "2-digit",
                         })}
                       </td>
                       <td className="py-3 px-3">
