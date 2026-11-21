@@ -35,9 +35,22 @@ export class PadModel {
     return rows as Pad[];
   }
 
+  /**
+   * Tenant's own pad, joined with its device's live status. The tenant app
+   * derives "ESP Online/Offline" from last_seen_at and the power badge from
+   * relay_status — without this join both were always null, so every tenant
+   * saw "ESP Offline" + "Standby" regardless of the real device state.
+   */
   static async findByTenantId(tenantId: number): Promise<Pad | null> {
     const [rows] = await pool.execute<RowDataPacket[]>(
-      `SELECT * FROM pads WHERE tenant_id = ? AND is_active = 1 LIMIT 1`,
+      `SELECT p.*,
+              d.device_id    AS device_serial,
+              d.relay_status,
+              d.last_seen_at
+       FROM pads p
+       LEFT JOIN devices d ON d.id = p.device_id
+       WHERE p.tenant_id = ? AND p.is_active = 1
+       LIMIT 1`,
       [tenantId]
     );
     return rows.length > 0 ? (rows[0] as Pad) : null;
