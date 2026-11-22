@@ -163,7 +163,10 @@ export const getPadSummary = asyncHandler(
             d.relay_status, d.last_seen_at,
             COALESCE(agg.total_energy_kwh, dag.total_energy_kwh, 0) AS energy_kwh,
             COALESCE(agg.total_energy_kwh, dag.total_energy_kwh, 0) * p.rate_per_kwh AS estimated_amount,
-            COALESCE(agg.anomaly_count, dag.anomaly_count, 0) AS anomaly_count,
+            -- Count actual anomaly records (all time). The anomaly_count stored in
+            -- the aggregate tables is a snapshot taken at aggregation time and does
+            -- not drop when anomaly_events rows are deleted, so it goes stale.
+            (SELECT COUNT(*) FROM anomaly_events ae WHERE ae.device_id = p.device_id) AS anomaly_count,
             b.status AS bill_status, b.amount_due AS billed_amount
      FROM pads p
      LEFT JOIN users u ON u.id = p.tenant_id

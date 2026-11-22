@@ -180,7 +180,7 @@ export default function DashboardPage() {
           loading={loading}
         />
         <StatCard
-          label="Anomalies (month)"
+          label="Anomalies"
           value={totalAnomaly}
           icon={AlertTriangle}
           color={totalAnomaly > 0 ? "danger" : "default"}
