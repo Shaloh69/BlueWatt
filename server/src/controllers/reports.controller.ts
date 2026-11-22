@@ -132,6 +132,24 @@ export const getMonthlyReport = asyncHandler(
   }
 );
 
+/**
+ * Month totals per device. power_aggregates_monthly is only written on the 1st of
+ * the FOLLOWING month, so the current month never has a row there — reading it
+ * alone made the dashboard show 0.00 kWh / 0 anomalies all month. Fall back to
+ * summing the month's daily aggregates (exactly what the monthly job does).
+ * Takes two `?` params: yearMonth (monthly join), yearMonth (daily sum).
+ */
+const MONTH_TOTALS_JOINS = `
+     LEFT JOIN power_aggregates_monthly agg ON agg.device_id = p.device_id AND agg.period_month = ?
+     LEFT JOIN (
+       SELECT device_id,
+              SUM(total_energy_kwh) AS total_energy_kwh,
+              SUM(anomaly_count)    AS anomaly_count
+       FROM power_aggregates_daily
+       WHERE DATE_FORMAT(date, '%Y-%m') = ?
+       GROUP BY device_id
+     ) dag ON dag.device_id = p.device_id`;
+
 /** GET /reports/pad-summary — admin: all pads, current month energy + bill */
 export const getPadSummary = asyncHandler(
   async (req: Request, res: Response, _next: NextFunction) => {
@@ -143,18 +161,18 @@ export const getPadSummary = asyncHandler(
             d.id AS device_id_int,
             d.device_id AS device_serial,
             d.relay_status, d.last_seen_at,
-            COALESCE(agg.total_energy_kwh, 0) AS energy_kwh,
-            COALESCE(agg.total_energy_kwh * p.rate_per_kwh, 0) AS estimated_amount,
-            COALESCE(agg.anomaly_count, 0) AS anomaly_count,
+            COALESCE(agg.total_energy_kwh, dag.total_energy_kwh, 0) AS energy_kwh,
+            COALESCE(agg.total_energy_kwh, dag.total_energy_kwh, 0) * p.rate_per_kwh AS estimated_amount,
+            COALESCE(agg.anomaly_count, dag.anomaly_count, 0) AS anomaly_count,
             b.status AS bill_status, b.amount_due AS billed_amount
      FROM pads p
      LEFT JOIN users u ON u.id = p.tenant_id
      LEFT JOIN devices d ON d.id = p.device_id
-     LEFT JOIN power_aggregates_monthly agg ON agg.device_id = p.device_id AND agg.period_month = ?
+     ${MONTH_TOTALS_JOINS}
      LEFT JOIN billing_periods b ON b.pad_id = p.id AND DATE_FORMAT(b.period_start, '%Y-%m') = ?
      WHERE p.is_active = 1
      ORDER BY p.name`,
-      [yearMonth, yearMonth]
+      [yearMonth, yearMonth, yearMonth]
     );
 
     sendSuccess(res, { month: yearMonth, pads: rows });
@@ -223,14 +241,14 @@ export const getAnomalySummary = asyncHandler(
 
     const [rows] = await pool.execute<RowDataPacket[]>(
       `SELECT p.id AS pad_id, p.name AS pad_name,
-            COALESCE(agg.anomaly_count, 0) AS anomaly_count,
+            COALESCE(agg.anomaly_count, dag.anomaly_count, 0) AS anomaly_count,
             d.device_id AS device_serial, d.relay_status
      FROM pads p
      LEFT JOIN devices d ON d.id = p.device_id
-     LEFT JOIN power_aggregates_monthly agg ON agg.device_id = p.device_id AND agg.period_month = ?
+     ${MONTH_TOTALS_JOINS}
      WHERE p.is_active = 1
      ORDER BY anomaly_count DESC`,
-      [yearMonth]
+      [yearMonth, yearMonth]
     );
 
     sendSuccess(res, { month: yearMonth, pads: rows });

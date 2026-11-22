@@ -106,11 +106,18 @@ export default function DashboardPage() {
 
   const loading = padLoading || payLoading;
 
-  const activePads = padSummary.filter(
-    (p: PadSummaryRow) => p.device_serial,
+  // Same rule as the Devices page: online = heard from within the last 2 minutes.
+  // (Previously this counted every pad with a device assigned, online or not.)
+  const devicesOnline = padSummary.filter(
+    (p: PadSummaryRow) =>
+      !!p.device_serial &&
+      !!p.last_seen_at &&
+      Date.now() - new Date(p.last_seen_at).getTime() < 2 * 60 * 1000,
   ).length;
+  // anomaly_count can arrive as a string (MySQL SUM → DECIMAL), so coerce
+  // before adding or the reduce concatenates ("0" + "99" + "1112").
   const totalAnomaly = padSummary.reduce(
-    (s: number, p: PadSummaryRow) => s + (p.anomaly_count ?? 0),
+    (s: number, p: PadSummaryRow) => s + Number(p.anomaly_count ?? 0),
     0,
   );
   const totalEnergy = padSummary.reduce(
@@ -160,7 +167,7 @@ export default function DashboardPage() {
         />
         <StatCard
           label="Devices Online"
-          value={activePads}
+          value={devicesOnline}
           icon={Cpu}
           color="success"
           loading={loading}

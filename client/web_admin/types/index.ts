@@ -229,6 +229,7 @@ export interface PadSummaryRow {
   device_id_int?: number;
   device_serial?: string;
   relay_status?: string;
+  last_seen_at?: string | null;
   energy_kwh: number;
   estimated_amount: number;
   anomaly_count: number;
