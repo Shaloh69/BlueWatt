@@ -59,6 +59,11 @@ export const config = {
     cleanupCron: process.env.CLEANUP_CRON || '0 2 * * *',
   },
 
+  // When false (the default while paused), anomaly reports from ESPs are
+  // acknowledged but NOT stored or pushed to clients. A relay trip still sets
+  // relay_status='tripped'. Set ANOMALY_RECORDING_ENABLED=true to resume.
+  anomalyRecordingEnabled: process.env.ANOMALY_RECORDING_ENABLED === 'true',
+
   dataRetention: {
     detailedDays: parseInt(process.env.DETAILED_DATA_RETENTION_DAYS || '30', 10),
     aggregatedDays: parseInt(process.env.AGGREGATED_DATA_RETENTION_DAYS || '365', 10),

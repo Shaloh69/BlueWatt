@@ -8,6 +8,7 @@ import { asyncHandler } from '../utils/asyncHandler';
 import { HTTP_STATUS, ERROR_CODES } from '../config/constants';
 import { AnomalyEventRequest } from '../types/api';
 import { logger } from '../utils/logger';
+import { config } from '../config/environment';
 
 export const submitAnomalyEvent = asyncHandler(
   async (req: Request, res: Response, _next: NextFunction) => {
@@ -44,6 +45,29 @@ export const submitAnomalyEvent = asyncHandler(
     }
 
     const determinedSeverity = relay_tripped ? 'critical' : severity || 'medium';
+
+    // Recording paused: acknowledge so the ESP moves on, but store nothing and
+    // notify no one. Still mirror a real relay trip so the dashboard never shows
+    // "on" for a relay the ESP has actually opened.
+    if (!config.anomalyRecordingEnabled) {
+      if (relay_tripped) {
+        await DeviceModel.update(device.id, { relay_status: 'tripped' });
+        sseService.sendToDevice(device.id, 'relay_state', {
+          device_id: device.id,
+          relay_status: 'tripped',
+        });
+      }
+      await DeviceModel.updateLastSeen(device.id);
+      logger.info(
+        `[Anomaly] Recording paused — ignored ${anomaly_type} from "${device_id}"${relay_tripped ? ' (relay tripped: status synced)' : ''}`
+      );
+      sendSuccess(
+        res,
+        { event_id: null, recorded: false, message: 'Anomaly recording is paused' },
+        HTTP_STATUS.OK
+      );
+      return;
+    }
 
     const eventId = await AnomalyEventModel.create(
       device.id,
