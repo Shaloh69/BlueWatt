@@ -4,6 +4,35 @@ import { logger } from '../utils/logger';
 import { AppError } from '../utils/AppError';
 import { HTTP_STATUS, ERROR_CODES } from '../config/constants';
 
+/**
+ * Turn a Supabase Storage error into something actionable.
+ *
+ * A network-level failure surfaces as the bare string "fetch failed" (Node's
+ * undici wrapper), which tells the operator nothing. That happens when the
+ * project URL does not resolve at all — a deleted or renamed Supabase project,
+ * or a wrong SUPABASE_URL — so name that cause explicitly.
+ *
+ * The previous `error.message ?? '<hint>'` only showed the hint when the
+ * message was empty, so for "fetch failed" the hint never appeared.
+ */
+const describeStorageError = (error: { message?: string } | null): string => {
+  const raw = error?.message ?? '';
+  if (/fetch failed|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|getaddrinfo|socket hang up/i.test(raw)) {
+    return (
+      'cannot reach Supabase. The project URL did not resolve — verify SUPABASE_URL ' +
+      'points at a project that still exists, and that SUPABASE_SERVICE_ROLE_KEY and ' +
+      'SUPABASE_STORAGE_BUCKET match it in the Render environment.'
+    );
+  }
+  if (/bucket not found/i.test(raw)) {
+    return (
+      `bucket "${config.supabase.storageBucket}" not found — create it in Supabase ` +
+      'Storage or correct SUPABASE_STORAGE_BUCKET.'
+    );
+  }
+  return raw || 'unknown Supabase Storage error.';
+};
+
 class SupabaseService {
   private client: SupabaseClient | null = null;
 
@@ -56,7 +85,7 @@ class SupabaseService {
         error.message ?? error
       );
       throw new AppError(
-        `Image upload failed: ${error.message ?? 'Supabase unreachable — check SUPABASE_URL and bucket name in Render env vars'}`,
+        `Image upload failed: ${describeStorageError(error)}`,
         HTTP_STATUS.INTERNAL_SERVER_ERROR,
         ERROR_CODES.INTERNAL_ERROR
       );
@@ -98,7 +127,7 @@ class SupabaseService {
         error.message ?? error
       );
       throw new AppError(
-        `Image upload failed: ${error.message ?? 'Supabase unreachable — check SUPABASE_URL and bucket name in Render env vars'}`,
+        `Image upload failed: ${describeStorageError(error)}`,
         HTTP_STATUS.INTERNAL_SERVER_ERROR,
         ERROR_CODES.INTERNAL_ERROR
       );
@@ -132,7 +161,7 @@ class SupabaseService {
         error.message ?? error
       );
       throw new AppError(
-        `QR upload failed: ${error.message ?? 'Supabase unreachable — check SUPABASE_URL and bucket name in Render env vars'}`,
+        `QR upload failed: ${describeStorageError(error)}`,
         HTTP_STATUS.INTERNAL_SERVER_ERROR,
         ERROR_CODES.INTERNAL_ERROR
       );
@@ -174,7 +203,7 @@ class SupabaseService {
         error.message ?? error
       );
       throw new AppError(
-        `Receipt upload failed: ${error.message ?? 'Supabase unreachable — check SUPABASE_URL and bucket name in Render env vars'}`,
+        `Receipt upload failed: ${describeStorageError(error)}`,
         HTTP_STATUS.INTERNAL_SERVER_ERROR,
         ERROR_CODES.INTERNAL_ERROR
       );
